@@ -27,6 +27,7 @@ import { periodSummary, shiftMonth, validDateKey } from "./insight-periods";
 import { logDateLabel } from "./log-date";
 import { type LogFilters, emptyFilters, filterLogs, logTotals } from "./log-filters";
 import MonthlyGoal from "./MonthlyGoal";
+import YearRecapTeaser from "./YearRecapTeaser";
 import { SignedScreenshot } from "./ui";
 import {
   type Log,
@@ -123,7 +124,9 @@ export function HomeView({
             <button className="loss" onClick={() => setSheet("loss")}><TrendingDown />LOG FIRST LOSS</button>
           </div>
         </section>
-        <MonthlyGoal key={authUserId || "demo"} client={supabase} userId={authUserId} logs={logs} />
+        <YearRecapTeaser userId={authUserId} today={calendarDay} dates={logs.map((log: Log) => log.dateKey)} onLog={() => setSheet("win")} />
+        <YearRecapTeaser userId={authUserId} today={calendarDay} dates={logs.map((log: Log) => log.dateKey)} onLog={() => setSheet("win")} />
+      <MonthlyGoal key={authUserId || "demo"} client={supabase} userId={authUserId} logs={logs} />
         <section className="first-next">
           <div className="first-next-copy">
             <span>YOUR FIRST ENTRY</span>
