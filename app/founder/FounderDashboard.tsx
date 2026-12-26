@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { Activity, AlertTriangle, ArrowLeft, CheckCircle2, Globe2, MessageSquare, RefreshCw, ScrollText, UserCheck, Users } from "lucide-react";
+import { Activity, AlertTriangle, ArrowLeft, CheckCircle2, Filter, Globe2, MessageSquare, RefreshCw, Repeat2, ScrollText, UserCheck, Users } from "lucide-react";
+import { formatHours, percentOf } from "../founder-metrics";
 
 type DashboardData = {
   totalUsers: number;
@@ -20,6 +21,17 @@ type DashboardData = {
   userRegions: Array<{ country: string; users: number }>;
   recentErrors: Array<{ createdAt: string; area: string; code: string; rawCode?: string; source: string; errorCode: string; status: number; message: string; hint: string }>;
   recentFeedback: Array<{ createdAt: string; name: string; type: string; message: string }>;
+  funnel?: {
+    signups: number; onboarded: number; firstLogUsers: number; repeatLoggers: number;
+    weeklyLoggers: number; monthlyLoggers: number; neverLogged: number; dormantLoggers: number;
+    activated24h: number; activationEligible24h: number; activated7d: number; activationEligible7d: number;
+    medianHoursToFirstLog: number | null;
+  };
+  retention?: {
+    d1Eligible: number; d1Returned: number; d7Eligible: number; d7Returned: number;
+    d30Eligible: number; d30Returned: number; week2Eligible: number; week2Returned: number;
+  };
+  recap30d?: { openedUsers: number; completedUsers: number; sharedUsers: number };
 };
 
 const supabase = createClient(
@@ -112,6 +124,66 @@ export default function FounderDashboard() {
       </section>
 
       <section className="founder-grid">
+        {data.funnel ? (
+          <article className="founder-panel">
+            <header><div><span>ACTIVATION</span><h2>Funnel</h2></div><Filter className="founder-panel-icon" /></header>
+            <div className="founder-funnel">
+              {[
+                ["Signed up", data.funnel.signups],
+                ["Finished onboarding", data.funnel.onboarded],
+                ["Logged once", data.funnel.firstLogUsers],
+                ["Logged on 2+ days", data.funnel.repeatLoggers],
+              ].map(([label, value]) => (
+                <div key={label as string}>
+                  <span>{label}<small>{percentOf(value as number, data.funnel!.signups)}% of signups</small></span>
+                  <i><b style={{ width: `${percentOf(value as number, data.funnel!.signups)}%` }} /></i>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+            <div className="founder-metrics">
+              <div><span>First log within 24h</span><strong>{percentOf(data.funnel.activated24h, data.funnel.activationEligible24h)}%</strong><small>{data.funnel.activated24h} of {data.funnel.activationEligible24h} eligible</small></div>
+              <div><span>First log within 7 days</span><strong>{percentOf(data.funnel.activated7d, data.funnel.activationEligible7d)}%</strong><small>{data.funnel.activated7d} of {data.funnel.activationEligible7d} eligible</small></div>
+              <div><span>Median time to first log</span><strong>{formatHours(data.funnel.medianHoursToFirstLog)}</strong><small>from signup</small></div>
+              <div><span>Never logged</span><strong>{data.funnel.neverLogged}</strong><small>{percentOf(data.funnel.neverLogged, data.funnel.signups)}% of signups</small></div>
+              <div><span>Loggers last 7 days</span><strong>{data.funnel.weeklyLoggers}</strong><small>{data.funnel.monthlyLoggers} in 30 days</small></div>
+              <div><span>Dormant loggers</span><strong>{data.funnel.dormantLoggers}</strong><small>no log in 14+ days</small></div>
+            </div>
+          </article>
+        ) : (
+          <article className="founder-panel">
+            <header><div><span>ACTIVATION</span><h2>Funnel</h2></div><Filter className="founder-panel-icon" /></header>
+            <p className="founder-pending">Run the founder funnel migration in Supabase to light this up.</p>
+          </article>
+        )}
+
+        {data.retention ? (
+          <article className="founder-panel">
+            <header><div><span>RETENTION</span><h2>Do they come back?</h2></div><Repeat2 className="founder-panel-icon" /></header>
+            <div className="founder-metrics founder-metrics-wide">
+              {[
+                ["Day 1 return", data.retention.d1Returned, data.retention.d1Eligible],
+                ["Day 7 return", data.retention.d7Returned, data.retention.d7Eligible],
+                ["Day 30 return", data.retention.d30Returned, data.retention.d30Eligible],
+                ["Week 2 logger", data.retention.week2Returned, data.retention.week2Eligible],
+              ].map(([label, returned, eligible]) => (
+                <div key={label as string}><span>{label}</span><strong>{percentOf(returned as number, eligible as number)}%</strong><small>{returned} of {eligible} eligible</small></div>
+              ))}
+            </div>
+            {data.recap30d && (
+              <div className="founder-recap">
+                <span>RECAP · LAST 30 DAYS</span>
+                <p><b>{data.recap30d.openedUsers}</b> opened · <b>{data.recap30d.completedUsers}</b> finished · <b>{data.recap30d.sharedUsers}</b> shared</p>
+              </div>
+            )}
+            <p className="founder-note">Return = any app activity in that window after signup. Week 2 logger = logged again 7-14 days after their first log.</p>
+          </article>
+        ) : (
+          <article className="founder-panel">
+            <header><div><span>RETENTION</span><h2>Do they come back?</h2></div><Repeat2 className="founder-panel-icon" /></header>
+            <p className="founder-pending">Run the founder funnel migration in Supabase to light this up.</p>
+          </article>
+        )}
         <article className="founder-panel founder-activity">
           <header><div><span>LAST 7 DAYS</span><h2>Activity</h2></div><b>{data.activeSevenDays} USERS</b></header>
           <div className="founder-bars">
