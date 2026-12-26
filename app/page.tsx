@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bottom, LogSuccess, QuickLog, Share } from "./AppChrome";
 import { AuthWelcome, Onboarding } from "./AuthScreens";
 import { errorMetadata } from "./error-metadata";
-import { retryAuthTiming } from "./auth-retry";
+import { isNetworkError, retryAuthTiming, retryTransient } from "./auth-retry";
 import { HomeView } from "./HomeView";
 import { periodSummary } from "./insight-periods";
 import { Badge, Insights } from "./Insights";
@@ -277,6 +277,7 @@ export default function App() {
     let refreshing = false;
     let lastRealtimeError = 0;
     let recoveringAuth = false;
+    let realtimeErrorTimer: number | undefined;
     const refreshLogs = async () => {
       if (refreshing || writing.current) return;
       refreshing = true;
@@ -313,7 +314,7 @@ export default function App() {
         () => { void refreshLogs(); },
       )
       .subscribe((status, error) => {
-        if (status === "SUBSCRIBED") { void refreshLogs(); return; }
+        if (status === "SUBSCRIBED") { window.clearTimeout(realtimeErrorTimer); void refreshLogs(); return; }
         const realtimeMessage = error?.message || "";
         const authTimingError = /jwt|token.*expired|issued at future/i.test(realtimeMessage);
         const transientConnectionError = /transport failure|socket closed|heartbeat timeout/i.test(realtimeMessage);
@@ -328,12 +329,19 @@ export default function App() {
         }
 
         if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !authTimingError && !transientConnectionError && document.visibilityState === "visible" && navigator.onLine && Date.now() - lastRealtimeError > 60000) {
-          lastRealtimeError = Date.now();
-          void trackProductEvent(authUserId, "client_error", "sync", errorMetadata(error, "logs_realtime", "realtime_failed"));
+          // realtime-js reconnects by itself and logs also refresh on focus and every 30s,
+          // so only report if the channel is still down 20s later.
+          window.clearTimeout(realtimeErrorTimer);
+          realtimeErrorTimer = window.setTimeout(() => {
+            if (!active || !navigator.onLine) return;
+            lastRealtimeError = Date.now();
+            void trackProductEvent(authUserId, "client_error", "sync", errorMetadata(error, "logs_realtime", "realtime_failed"));
+          }, 20000);
         }
       });
     return () => {
       active = false;
+      window.clearTimeout(realtimeErrorTimer);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onFocus);
@@ -353,11 +361,13 @@ export default function App() {
     }
     const syncTimer = window.setTimeout(async () => {
       try {
-        const { error } = await supabase.from("user_states").upsert(
+        const result = await retryTransient(() => supabase.from("user_states").upsert(
           { user_id: authUser.id, state: remoteState, updated_at: new Date().toISOString() },
           { onConflict: "user_id" },
-        );
-        if (error) void trackProductEvent(authUser.id, "client_error", "sync", errorMetadata(error, "user_states", "state_sync_failed"));
+        ));
+        // A dropped connection while the app is hidden or offline is not worth reporting.
+        const quietDrop = isNetworkError(result) && (document.visibilityState !== "visible" || !navigator.onLine);
+        if (result.error && !quietDrop) void trackProductEvent(authUser.id, "client_error", "sync", errorMetadata(result.error, "user_states", "state_sync_failed", result));
       } catch (error) {
         void trackProductEvent(authUser.id, "client_error", "sync", errorMetadata(error, "user_states", "state_sync_rejected"));
       }
@@ -369,7 +379,7 @@ export default function App() {
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        const { error: profileError } = await retryAuthTiming(() => supabase.from("profiles").upsert({
+        const profileResult = await retryTransient(() => supabase.from("profiles").upsert({
           user_id: authUserId,
           display_name: profile.displayName,
           username: profile.username,
@@ -385,8 +395,10 @@ export default function App() {
           ...(countryCode ? { country_code: countryCode } : {}),
           updated_at: new Date().toISOString(),
         }, { onConflict: "user_id" }));
+        const profileError = profileResult.error;
         if (profileError) {
-          void trackProductEvent(authUserId, "client_error", "profile", errorMetadata(profileError, "profiles", "profile_sync_failed"));
+          const quietDrop = isNetworkError(profileResult) && (document.visibilityState !== "visible" || !navigator.onLine);
+          if (!quietDrop) void trackProductEvent(authUserId, "client_error", "profile", errorMetadata(profileError, "profiles", "profile_sync_failed", profileResult));
           return;
         }
         const { data, error } = await supabase.rpc("get_leaderboard", { leaderboard_period: "this_month" });
