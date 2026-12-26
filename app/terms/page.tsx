@@ -32,9 +32,9 @@ export default function TermsPage() {
       </section>
       <section>
         <h2>Contact</h2>
-        <p><a href="https://x.com/damian__web" target="_blank" rel="noreferrer">Send a question on X ↗</a></p>
+        <p><a href="https://x.com/damianweb" target="_blank" rel="noreferrer">Send a question on X ↗</a></p>
       </section>
-      <nav className="legal-links"><Link href="/privacy">Privacy</Link><a href="https://x.com/damian__web" target="_blank" rel="noreferrer">Feedback</a></nav>
+      <nav className="legal-links"><Link href="/privacy">Privacy</Link><a href="https://x.com/damianweb" target="_blank" rel="noreferrer">Feedback</a></nav>
     </main>
   );
 }

@@ -63,7 +63,7 @@ export type PersistedState = {
 
 export const STORAGE_KEY = "upby:account:v2";
 
-export const DEFAULT_PROFILE: ProfileData = { displayName: "Damian", username: "damian", xProfile: "damian__web", avatarUrl: null, bio: "" };
+export const DEFAULT_PROFILE: ProfileData = { displayName: "Damian", username: "damian", xProfile: "damianweb", avatarUrl: null, bio: "" };
 
 export const DEFAULT_PREFS = [1, 1, 1, 0, 1, 1];
 

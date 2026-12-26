@@ -158,7 +158,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
         <span>RECENT PUBLIC LOGS</span>
         {profile.logs.length ? profile.logs.map((log) => <article key={log.id}><i className={log.type}>{log.type.toUpperCase()}</i><div><b>{log.category}</b><p>{log.title}</p></div><strong>{log.amount === null ? "PRIVATE" : `${log.type === "win" ? "+" : "-"}${money(Number(log.amount))}`}</strong><time dateTime={log.date_key || undefined}>{logDateLabel(log.date_key || undefined, log.date_label, localToday())}</time>{log.screenshot_path && <PublicScreenshot path={log.screenshot_path} title={log.title} />}</article>) : <div className="public-feed-empty"><Camera /><b>No public logs</b><p>This member has not shared any logs yet.</p></div>}
       </section>
-      <footer className="public-footer"><Link href="/">UPBY</Link><nav><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href="https://x.com/damian__web" target="_blank" rel="noreferrer">Feedback</a></nav></footer>
+      <footer className="public-footer"><Link href="/">UPBY</Link><nav><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href="https://x.com/damianweb" target="_blank" rel="noreferrer">Feedback</a></nav></footer>
     </main>
   );
 }
