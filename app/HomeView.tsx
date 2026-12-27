@@ -125,8 +125,7 @@ export function HomeView({
           </div>
         </section>
         <YearRecapTeaser userId={authUserId} today={calendarDay} dates={logs.map((log: Log) => log.dateKey)} onLog={() => setSheet("win")} />
-        <YearRecapTeaser userId={authUserId} today={calendarDay} dates={logs.map((log: Log) => log.dateKey)} onLog={() => setSheet("win")} />
-      <MonthlyGoal key={authUserId || "demo"} client={supabase} userId={authUserId} logs={logs} />
+        <MonthlyGoal key={authUserId || "demo"} client={supabase} userId={authUserId} logs={logs} />
         <section className="first-next">
           <div className="first-next-copy">
             <span>YOUR FIRST ENTRY</span>
@@ -217,6 +216,7 @@ export function HomeView({
           </button>
         </div>
       </section>
+      <YearRecapTeaser userId={authUserId} today={calendarDay} dates={logs.map((log: Log) => log.dateKey)} onLog={() => setSheet("win")} />
       <MonthlyGoal key={authUserId || "demo"} client={supabase} userId={authUserId} logs={logs} />
       {freshStart && firstEntry && (
         <motion.section className={`first-unlocked ${firstEntry.type}`} initial={{ opacity: 0, y: 18, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
