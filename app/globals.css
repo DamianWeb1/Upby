@@ -4908,3 +4908,15 @@ button:disabled { cursor: wait; }
 .recap-teaser-cta { margin-top: 14px; padding: 11px 16px; border: 0; border-radius: 12px; background: var(--lime); color: var(--ink); font: inherit; font-size: 12px; font-weight: 900; letter-spacing: .06em; cursor: pointer; }
 .recap-teaser-dismiss { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; color: #fff; opacity: .7; cursor: pointer; }
 @media (max-width: 640px) { .recap-teaser { padding: 16px; } .recap-teaser h2 { font-size: 23px; } }
+
+.taken-copy { display: block; color: #a52a2a; font-size: 11px; font-weight: 750; margin-top: 7px; }
+.first-log-templates, .amount-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.first-log-templates button, .amount-presets button { padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 99px; background: white; font: inherit; font-size: 12px; font-weight: 850; cursor: pointer; }
+.first-log-templates button.active, .amount-presets button.active { background: var(--lime); border-color: var(--ink); }
+.first-log-feedback { max-width: 520px; }
+.first-log-feedback textarea { width: 100%; min-height: 110px; margin-top: 12px; padding: 14px; border: 1.5px solid var(--line); border-radius: 13px; font: inherit; font-size: 15px; resize: vertical; }
+.first-log-feedback footer { display: flex; gap: 10px; margin-top: 14px; }
+.first-log-feedback footer button { flex: 1; min-height: 48px; border-radius: 12px; font: inherit; font-size: 12px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.first-log-feedback .cancel { border: 1.5px solid var(--line); background: white; }
+.first-log-feedback .save { border: 0; background: var(--lime); color: var(--ink); }
+.first-log-feedback .save:disabled { opacity: .4; cursor: default; }

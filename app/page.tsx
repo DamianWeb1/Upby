@@ -6,6 +6,7 @@ import { Bottom, LogSuccess, QuickLog, Share } from "./AppChrome";
 import { AuthWelcome, Onboarding } from "./AuthScreens";
 import { errorMetadata } from "./error-metadata";
 import { isNetworkError, retryAuthTiming, retryTransient } from "./auth-retry";
+import FirstLogFeedback from "./FirstLogFeedback";
 import { HomeView } from "./HomeView";
 import { periodSummary } from "./insight-periods";
 import { Badge, Insights } from "./Insights";
@@ -63,6 +64,7 @@ export default function App() {
     [editing, setEditing] = useState<Log | null>(null),
     [board, setBoard] = useState(false),
     [quick, setQuick] = useState(false),
+    [firstLogFeedback, setFirstLogFeedback] = useState(false),
     [share, setShare] = useState<Log | null>(null),
     [success, setSuccess] = useState<Log | null>(null),
     [toast, setToast] = useState("");
@@ -509,6 +511,9 @@ export default function App() {
       } else setUndoLog(null);
       setSaveStatus(authUser ? "Entry saved" : "Saved in demo");
       if (authUser) void trackProductEvent(authUser.id, operation === "update" ? "log_updated" : "log_created", "logs", { type: nextLog.type, category: nextLog.category, screenshot: Boolean(nextLog.screenshotPath) });
+      if (authUser && operation === "create" && logs.length === 0 && window.localStorage.getItem(`upby:first-log-feedback:${authUser.id}`) !== "1") {
+        setTimeout(() => setFirstLogFeedback(true), 1700);
+      }
     } catch (error) {
       if (authUser && uploadedPath) await supabase.storage.from(SCREENSHOT_BUCKET).remove([uploadedPath]);
       if (operation === "restore") setUndoLog({ log, owner: authUser?.id || null });
@@ -565,11 +570,12 @@ export default function App() {
     return <AuthWelcome onDemo={() => { setDemoMode(true); setProfile(DEFAULT_PROFILE); setPrefs(DEFAULT_PREFS); setFollowing(["Maya"]); setCustomCategories([]); setFreshStart(false); setLogs(START); setStage("app"); }} />;
   }
   if (stage === "onboarding") {
-    return <Onboarding onComplete={async (nextProfile, nextPrefs) => {
+    return <Onboarding userId={authUser?.id ?? null} onComplete={async (nextProfile, nextPrefs, firstLog) => {
       const { error } = await supabase.auth.updateUser({ data: { display_name: nextProfile.displayName, username: nextProfile.username, x_profile: nextProfile.xProfile, upby_avatar_url: nextProfile.avatarUrl?.startsWith("data:") ? null : nextProfile.avatarUrl, onboarding_complete: true } });
       if (error) return;
       void trackProductEvent(authUser?.id, "onboarding_completed", "onboarding");
       setProfile(nextProfile); setPrefs(nextPrefs); setFollowing([]); setCustomCategories([]); setFreshStart(true); setLogs([]); setTab("home"); setStage("app");
+      if (firstLog) { draftId.current = null; void add(firstLog); }
     }} onBack={signOut} initialProfile={profile} />;
   }
   return (
@@ -632,6 +638,7 @@ export default function App() {
           )}
         </motion.main>
       </AnimatePresence>
+      {firstLogFeedback && authUser?.id && <FirstLogFeedback userId={authUser.id} close={() => setFirstLogFeedback(false)} />}
       <Bottom tab={tab} nav={nav} add={() => setQuick(true)} />
       {hydrated && authUser?.id && !demoMode && <MonthlyRecapPrompt key={authUser.id} userId={authUser.id} today={calendarDay} dates={logs.map(log=>log.dateKey)} blocked={Boolean(quick || sheet || editing || board || share || success || monthlyRecap || tab !== "home")} onOpen={setMonthlyRecap} />}
       <AnimatePresence>{monthlyRecap && <Badge pop="recap" net={net} recapPeriod={monthlyRecap} recapOverride={periodSummary(logs,monthlyRecap)} profile={profile} userId={authUserId} close={()=>setMonthlyRecap(null)} />}</AnimatePresence>

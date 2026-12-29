@@ -12,9 +12,10 @@ import {
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "./ui";
-import { DEFAULT_PROFILE, type ProfileData, supabase } from "./upby-core";
+import { AMOUNT_PRESETS, FIRST_LOG_TEMPLATES, canContinueIdentity, usernameStatusFor } from "./activation";
+import { DEFAULT_PROFILE, type LogDraft, type ProfileData, localToday, supabase } from "./upby-core";
 
 export function AuthWelcome({ onDemo }: { onDemo: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -83,14 +84,32 @@ export function AuthWelcome({ onDemo }: { onDemo: () => void }) {
   );
 }
 
-export function Onboarding({ onComplete, onBack, initialProfile = DEFAULT_PROFILE }: { onComplete: (profile: ProfileData, prefs: number[]) => void; onBack: () => void; initialProfile?: ProfileData }) {
+export function Onboarding({ onComplete, onBack, initialProfile = DEFAULT_PROFILE, userId = null }: { onComplete: (profile: ProfileData, prefs: number[], firstLog: LogDraft | null) => void; onBack: () => void; initialProfile?: ProfileData; userId?: string | null }) {
   const [step, setStep] = useState(0);
   const [displayName, setDisplayName] = useState(initialProfile.displayName);
   const [username, setUsername] = useState(initialProfile.username);
   const [xProfile, setXProfile] = useState(initialProfile.xProfile === DEFAULT_PROFILE.xProfile && initialProfile.username !== DEFAULT_PROFILE.username ? "" : initialProfile.xProfile);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialProfile.avatarUrl);
   const [privacy, setPrivacy] = useState([true, true, true, false, true, true]);
-  const validIdentity = displayName.trim().length > 1 && username.trim().length >= 3;
+  const [usernameCheck, setUsernameCheck] = useState<{ name: string | null; ownerId: string | null; checking: boolean; failed: boolean }>({ name: null, ownerId: null, checking: false, failed: false });
+  const [template, setTemplate] = useState(FIRST_LOG_TEMPLATES[0]);
+  const [firstAmount, setFirstAmount] = useState("");
+  useEffect(() => {
+    const name = username.trim().toLowerCase();
+    if (name.length < 3) { setUsernameCheck({ name: null, ownerId: null, checking: false, failed: false }); return; }
+    setUsernameCheck((current) => ({ ...current, checking: true, failed: false }));
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase.from("profiles").select("user_id").ilike("username", name.replace(/_/g, "\\_")).maybeSingle();
+      setUsernameCheck({ name, ownerId: data?.user_id ?? null, checking: false, failed: Boolean(error) });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [username]);
+  const usernameStatus = usernameStatusFor({ username, checkedUsername: usernameCheck.name, ownerId: usernameCheck.ownerId, currentUserId: userId, checking: usernameCheck.checking, failed: usernameCheck.failed });
+  const validIdentity = canContinueIdentity(displayName, usernameStatus);
+  const firstLogAmount = Number(firstAmount);
+  const firstLog: LogDraft | null = firstAmount.trim() && Number.isFinite(firstLogAmount) && firstLogAmount > 0
+    ? { type: "win", amount: firstLogAmount, category: template.category, title: template.title, date: "Today", dateKey: localToday() }
+    : null;
   const next = () => setStep((value) => Math.min(3, value + 1));
   const previous = () => step === 0 ? onBack() : setStep((value) => Math.max(0, value - 1));
   const privacyLabels = [
@@ -131,8 +150,10 @@ export function Onboarding({ onComplete, onBack, initialProfile = DEFAULT_PROFIL
               <h1>What should people call you?</h1>
               <p>This creates your UPBY profile and public link.</p>
               <label><span>DISPLAY NAME</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Your name" /></label>
-              <label><span>USERNAME</span><div className="username-field"><b>upby.app/</b><input value={username} onChange={(event) => setUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} placeholder="username" /><i className={username.length >= 3 ? "available" : ""}>{username.length >= 3 ? <Check /> : null}</i></div></label>
-              {username.length >= 3 && <small className="available-copy">@{username} is available</small>}
+              <label><span>USERNAME</span><div className="username-field"><b>getupby.vercel.app/</b><input value={username} onChange={(event) => setUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} placeholder="username" /><i className={usernameStatus === "available" ? "available" : ""}>{usernameStatus === "available" ? <Check /> : usernameStatus === "checking" ? <LoaderCircle className="spin" /> : null}</i></div></label>
+              {usernameStatus === "available" && <small className="available-copy">@{username} is available</small>}
+              {usernameStatus === "taken" && <small className="taken-copy">@{username} is taken. Try another one.</small>}
+              {usernameStatus === "error" && <small className="taken-copy">Could not check that username. Check your connection and edit it to retry.</small>}
             </>}
             {step === 1 && <>
               <span>MAKE IT YOURS</span>
@@ -157,7 +178,14 @@ export function Onboarding({ onComplete, onBack, initialProfile = DEFAULT_PROFIL
               <div className="ready-icon"><Check /></div>
               <span>YOU’RE READY</span>
               <h1>Your UPBY profile is set.</h1>
-              <p>Start by logging your first win or loss. Every entry builds your progress story.</p>
+              <p>Log your first win now, or skip and do it from Home. Every entry builds your progress story.</p>
+              <div className="first-log-templates">
+                {FIRST_LOG_TEMPLATES.map((item) => <button key={item.label} className={template.label === item.label ? "active" : ""} onClick={() => setTemplate(item)}>{item.label}</button>)}
+              </div>
+              <label><span>AMOUNT (USD, OPTIONAL)</span><input inputMode="decimal" value={firstAmount} onChange={(event) => setFirstAmount(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="0" /></label>
+              <div className="amount-presets">
+                {AMOUNT_PRESETS.map((preset) => <button key={preset} className={firstAmount === String(preset) ? "active" : ""} onClick={() => setFirstAmount(String(preset))}>${preset}</button>)}
+              </div>
               <div className="ready-summary"><span><b>@{username}</b>{privacy[5] ? "Public profile" : "Private profile"}</span><span><b>{privacy[4] && privacy[5] ? "Visible" : "Hidden"}</b>Leaderboard status</span><span><b>Private by default</b>Screenshot visibility</span></div>
             </>}
           </motion.div>
@@ -168,8 +196,8 @@ export function Onboarding({ onComplete, onBack, initialProfile = DEFAULT_PROFIL
               CONTINUE <ArrowUpRight />
             </button>
           ) : (
-            <button className="onboarding-next finish" onClick={() => onComplete({ displayName: displayName.trim(), username: username.trim(), xProfile: xProfile.trim(), avatarUrl }, privacy.map(Number))}>
-              OPEN MY UPBY <ArrowUpRight />
+            <button className="onboarding-next finish" onClick={() => onComplete({ displayName: displayName.trim(), username: username.trim(), xProfile: xProfile.trim(), avatarUrl }, privacy.map(Number), firstLog)}>
+              {firstLog ? "LOG FIRST WIN & OPEN" : "OPEN MY UPBY"} <ArrowUpRight />
             </button>
           )}
           {step === 1 && <button className="skip-step" onClick={() => { setXProfile(""); next(); }}>Skip for now</button>}
